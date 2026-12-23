@@ -1,6 +1,7 @@
 ﻿using AfflictionComponent.Components;
 using LocalizationUtilities;
 using TheLongMood.Afflictions.Patches;
+using TheLongMood.Afflictions.Patches.Effects;
 using TheLongMood.Persistence;
 using TheLongMood.Resources.Localization;
 using static TheLongMood.Afflictions.Boredom.Bored;
@@ -11,7 +12,7 @@ using static TheLongMood.Afflictions.Depression.Miserable;
 using static TheLongMood.Afflictions.Depression.Sad;
 using static TheLongMood.Afflictions.Depression.Weepy;
 
-[assembly: MelonInfo(typeof(TheLongMood.Core), "TheLongMood", "1.3.12", "EtherSystem, Flower Field", null)]
+[assembly: MelonInfo(typeof(TheLongMood.Core), "TheLongMood", "1.4.0", "EtherSystem, Flower Field", null)]
 [assembly: MelonGame("Hinterland", "TheLongDark")]
 
 namespace TheLongMood
@@ -48,6 +49,11 @@ namespace TheLongMood
         private const float MIN_EATING_HOURS = 10f / 3600f;         // 10s in-game
         private const float EATING_BONUS_COOLDOWN_HOURS = 2f / 60f; // 2min in-game
 
+        // repetitive diet
+        private bool _isRepetitiveMeal = false;
+        private const float CALORIES_PER_PORTION = 500f;
+        private const float MAX_FOOD_WEARINESS = 5f;
+
         private bool _wasInStruggle = false;
         private bool _instantPenaltyCached = false;
         private float _hoursToApplyCached = -1f;
@@ -56,6 +62,7 @@ namespace TheLongMood
         private float _idleGameHours = 0f;
         private float BOREDOM_DELAY_HOURS;
 
+        private bool _isSuspended = false;
         private bool _dirty = false;
         private bool _wasBoredomBlocked = true;
         private bool? _lastLoggedIsClearingIce = null;
@@ -205,6 +212,7 @@ namespace TheLongMood
             _wasEating = false;
             _eatingAccumGameHours = 0f;
             _eatingBonusCooldownHours = 0f;
+            _isRepetitiveMeal = false;
 
             _wasInStruggle = false;
 
@@ -256,6 +264,52 @@ namespace TheLongMood
         {
             Core.State = new MoodState();
             ResetRuntime();
+            GrayFilter.Reset();
+        }
+
+        public void OnFoodEaten(string foodName, float calories)
+        {
+            _isRepetitiveMeal = false;
+
+            if (!Settings.options.IsModEnabled || !Settings.options.IsFoodRepetition || string.IsNullOrEmpty(foodName) || calories <= 0f) return;
+
+            var repetition = Core.State.FoodRepetition;
+            float portions = calories / CALORIES_PER_PORTION;
+            float tolerance = Settings.options.FoodTolerance;
+
+            // eating something else makes the other foods appealing again
+            foreach (string otherFood in repetition.Keys.ToList())
+            {
+                if (otherFood == foodName) continue;
+
+                repetition[otherFood] -= portions;
+                if (repetition[otherFood] <= 0f) repetition.Remove(otherFood);
+            }
+
+            repetition.TryGetValue(foodName, out float before);
+            float after = before + portions;
+
+            repetition[foodName] = Mathf.Min(after, tolerance + MAX_FOOD_WEARINESS);
+            _dirty = true;
+
+            if (Settings.options.IsLogging)
+                LoggerInstance.Msg($"{foodName} eaten ({calories:0} kcal) → {after:0.##} / {tolerance:0} portions");
+
+            float excess = after - tolerance;
+            if (excess <= 0f) return;
+
+            // the further past the tolerance, the heavier each portion weighs
+            float weariness = Mathf.Clamp((Mathf.Max(0f, before - tolerance) + excess) * 0.5f, 1f, MAX_FOOD_WEARINESS);
+            float penalty = Settings.options.FoodPenalty * Mathf.Min(portions, excess) * weariness;
+
+            float oldDepression = Core.State.Depression;
+            Core.State.Depression = Mathf.Clamp(Core.State.Depression + penalty, 0f, 100f);
+            _isRepetitiveMeal = true;
+
+            HUDMessage.AddMessage(Localization.Get("GAMEPLAY_RepetitiveFood"), false, true);
+
+            if (Settings.options.IsLogging)
+                LoggerInstance.Msg($"Repetitive diet → Depression +{penalty:0.##} ({oldDepression:0.##} -> {Core.State.Depression:0.##})");
         }
 
         public void SaveIfDirty()
@@ -565,6 +619,43 @@ namespace TheLongMood
             }
         }
 
+        // master switch off : the effects stop but Core.State is left untouched
+        private void SuspendEffects()
+        {
+            if (!_isSuspended)
+            {
+                _isSuspended = true;
+
+                if (Settings.options.IsLogging)
+                    LoggerInstance.Msg($"Mod disabled → frozen at B:{Core.State.Boredom:0.##} | D:{Core.State.Depression:0.##}");
+            }
+
+            _wasEating = false;
+            _eatingAccumGameHours = 0f;
+            _isRepetitiveMeal = false;
+            _wasInStruggle = false;
+            _idleGameHours = 0f;
+
+            // the right afflictions will be added back when the mod is enabled again
+            _currentBoredomTier = -1;
+            _currentDepressionTier = -1;
+
+            var mgr = AfflictionManager.GetAfflictionManagerInstance();
+            if (mgr?.m_Afflictions == null) return;
+
+            for (int i = mgr.m_Afflictions.Count - 1; i >= 0; i--)
+            {
+                var a = mgr.m_Afflictions[i];
+                if (IsTLMAffliction(a))
+                    a.Cure();
+            }
+        }
+
+        public override void OnLateUpdate()
+        {
+            GrayFilter.Apply();
+        }
+
         public override void OnUpdate()
         {
             LocalizationRefresh.FlushPendingRefresh();
@@ -584,11 +675,27 @@ namespace TheLongMood
             var playerTransform = GameManager.GetPlayerTransform();
             if (playerTransform == null) return;
 
+            GrayFilter.Update();
+
             _realAccum += Time.unscaledDeltaTime;
             if (_realAccum < 0.25f) return;
 
             float realElapsed = _realAccum;
             _realAccum = 0f;
+
+            if (!Settings.options.IsModEnabled)
+            {
+                SuspendEffects();
+                return;
+            }
+
+            if (_isSuspended)
+            {
+                _isSuspended = false;
+
+                if (Settings.options.IsLogging)
+                    LoggerInstance.Msg($"Mod enabled → B:{Core.State.Boredom:0.##} | D:{Core.State.Depression:0.##}");
+            }
 
             // ---------- snowshelter build ----------
             var SnowShelterBuild = InterfaceManager.GetPanel<Panel_SnowShelterBuild>();
@@ -854,7 +961,9 @@ namespace TheLongMood
             {
                 if (_eatingBonusCooldownHours <= 0f && _eatingAccumGameHours >= MIN_EATING_HOURS)
                 {
-                    Core.State.Depression -= EATING_DEPRESSION_BONUS;
+                    if (!_isRepetitiveMeal)
+                        Core.State.Depression -= EATING_DEPRESSION_BONUS;
+
                     _eatingBonusCooldownHours = EATING_BONUS_COOLDOWN_HOURS;
                     _dirty = true;
                 }

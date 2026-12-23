@@ -7,5 +7,6 @@
         public float Depression;
         public float AftershockPool;
         public float AftershockRemainingHours;
+        public Dictionary<string, float> FoodRepetition = new();
     }
 }

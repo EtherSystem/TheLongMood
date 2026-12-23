@@ -21,7 +21,7 @@
 
             private static void UpdateTempLabel(StatusBar __instance)
             {
-                if (!Settings.options.Debug)
+                if (!Settings.options.IsModEnabled || !Settings.options.Debug)
                 {
                     if (tempObject != null)
                     {

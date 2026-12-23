@@ -144,5 +144,14 @@
         "German": "Anhaltende psychische Belastung",
         "Turkish": "Uzun süreli psikolojik gerilim",
         "Russian": "Длительное психологическое напряжение"
+    },
+
+    "GAMEPLAY_RepetitiveFood": {
+        "English": "You're sick of always eating the same thing...",
+        "French (France)": "Tu en as assez de toujours manger la même chose...",
+        "Spanish (Spain)": "Estás harto de comer siempre lo mismo...",
+        "German": "Du hast es satt, immer das Gleiche zu essen...",
+        "Turkish": "Hep aynı şeyi yemekten bıktın...",
+        "Russian": "Вам надоело есть одно и то же..."
     }
 }

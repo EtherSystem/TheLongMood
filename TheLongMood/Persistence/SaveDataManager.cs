@@ -44,6 +44,7 @@ namespace TheLongMood.Persistence
             Core.State.Depression = Mathf.Clamp(Core.State.Depression, 0f, 100f);
             Core.State.AftershockPool = Mathf.Max(0f, Core.State.AftershockPool);
             Core.State.AftershockRemainingHours = Mathf.Max(0f, Core.State.AftershockRemainingHours);
+            Core.State.FoodRepetition ??= new();
 
             if (Settings.options.IsLogging && Core.Instance != null)
             {

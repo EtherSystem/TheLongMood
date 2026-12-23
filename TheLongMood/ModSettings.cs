@@ -2,6 +2,12 @@
 {
     internal class ModSettings : JsonModSettings
     {
+        [Section("Mod Status")]
+
+        [Name("Enable The Long Mood")]
+        [Description("If disabled, all the effects of the mod are turned off. Boredom and Depression are frozen, and come back as they were when you enable it again.")]
+        public bool IsModEnabled = true;
+
         [Section("General Settings")]
 
         [Name("Rate")]
@@ -33,6 +39,33 @@
         [Name("Fishing")]
         [Description("Do you want fishing generate boredom ?")]
         public bool IsFishingGenBoredom = false;
+
+        [Section("Food Settings")]
+
+        [Name("Repetitive diet")]
+        [Description("If enabled, eating the same food over and over generates depression. Drinks don't count - enable by default.")]
+        public bool IsFoodRepetition = true;
+
+        [Name("Tolerance")]
+        [Description("Default: 5 - Portions (500 kcal each) of the same food before it generates depression. Each portion of another food removes one.")]
+        [Slider(1, 15, 15)]
+        public int FoodTolerance = 5;
+
+        [Name("Repetitive diet penalty")]
+        [Description("Default: 2 - Depression penalty per portion past the tolerance. It gets up to 5 times heavier if you keep eating the same food.")]
+        [Slider(1, 10, 10)]
+        public int FoodPenalty = 2;
+
+        [Section("Visual Settings")]
+
+        [Name("Gray filter")]
+        [Description("If enabled, the world loses its colors as Depression increases - enable by default.")]
+        public bool IsGrayFilter = true;
+
+        [Name("Maximum intensity")]
+        [Description("Default: 80% - Intensity of the gray filter when Depression reaches 100%.")]
+        [Slider(50, 100, 51, NumberFormat = "{0}%")]
+        public int GrayFilterMax = 80;
 
         [Section("Struggle Settings")]
 
@@ -157,6 +190,19 @@
                 return;
             }
 
+            if (field.Name == nameof(IsFoodRepetition))
+            {
+                SetFieldVisible(nameof(FoodTolerance), IsFoodRepetition);
+                SetFieldVisible(nameof(FoodPenalty), IsFoodRepetition);
+                return;
+            }
+
+            if (field.Name == nameof(IsGrayFilter))
+            {
+                SetFieldVisible(nameof(GrayFilterMax), IsGrayFilter);
+                return;
+            }
+
             if (field.Name == nameof(IsAttackAftershock))
             {
                 bool show = IsAttackAftershock;
@@ -188,6 +234,10 @@
             SetFieldVisible(nameof(Debug), ShowAdvanced);
             SetFieldVisible(nameof(IsLogging), ShowAdvanced);
 
+            SetFieldVisible(nameof(FoodTolerance), IsFoodRepetition);
+            SetFieldVisible(nameof(FoodPenalty), IsFoodRepetition);
+            SetFieldVisible(nameof(GrayFilterMax), IsGrayFilter);
+
             bool show = IsAttackAftershock;
             SetFieldVisible(nameof(WolfPenalty), show);
             SetFieldVisible(nameof(MoosePenalty), show);
@@ -217,6 +267,10 @@
                 options.Debug = false;
                 options.IsLogging = false;
             }
+
+            options.SetFieldVisible(nameof(ModSettings.FoodTolerance), options.IsFoodRepetition);
+            options.SetFieldVisible(nameof(ModSettings.FoodPenalty), options.IsFoodRepetition);
+            options.SetFieldVisible(nameof(ModSettings.GrayFilterMax), options.IsGrayFilter);
 
             bool show = options.IsAttackAftershock;
             options.SetFieldVisible(nameof(ModSettings.WolfPenalty), show);

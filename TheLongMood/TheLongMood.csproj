@@ -64,6 +64,7 @@
 
 	<ItemGroup>
 		<Compile Include="AfflictionSaveHelper.cs" />
+		<Compile Include="Afflictions\Patches\Effects\GrayFilter.cs" />
 		<Compile Include="Afflictions\Patches\Effects\Patches.cs" />
 		<Compile Include="Afflictions\Boredom\Bored.cs" />
 		<Compile Include="Afflictions\Boredom\Extremely Bored.cs" />
@@ -73,6 +74,7 @@
 		<Compile Include="Afflictions\Depression\Sad.cs" />
 		<Compile Include="Afflictions\Depression\Weepy.cs" />
 		<Compile Include="Afflictions\Patches\FishingPatch.cs" />
+		<Compile Include="Afflictions\Patches\FoodPatch.cs" />
 		<Compile Include="Core.cs" />
 		<Compile Include="ModSettings.cs" />
 		<Compile Include="Afflictions\Patches\VisualPatch.cs" />
